@@ -11,7 +11,7 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><div class="brand-mark">M</div><div><b>麥勾漲啦</b><small>PRICE INTELLIGENCE</small></div></div>
+    <div class="brand"><div class="brand-mark">麥</div><div><b>麥勾漲啦</b><small>PRICE INTELLIGENCE</small></div></div>
     <div class="nav-label">工作區</div>
     <a class="nav active" href="#overview"><span>▦</span> 總覽儀表板</a>
     <a class="nav" href="#history"><span>◷</span> 歷史價格紀錄</a>
@@ -32,7 +32,7 @@
     <section class="stats" id="overview">
       <article class="stat-card"><div class="stat-top"><span>追蹤商品</span><span class="stat-icon blue">▤</span></div><strong>03</strong><small>固定研究品項</small></article>
       <article class="stat-card"><div class="stat-top"><span>價格紀錄</span><span class="stat-icon purple">◷</span></div><strong id="recordCount">—</strong><small>資料庫內的調價紀錄</small></article>
-      <article class="stat-card"><div class="stat-top"><span>累積調漲金額</span><span class="stat-icon orange">↗</span></div><strong id="totalIncrease">—</strong><small>依已輸入紀錄計算</small></article>
+      <article class="stat-card"><div class="stat-top"><span>實際漲價事件</span><span class="stat-icon orange">↗</span></div><strong id="totalIncrease">—</strong><small>僅計算價格上升的紀錄</small></article>
       <article class="stat-card"><div class="stat-top"><span>最多調價商品</span><span class="stat-icon green">★</span></div><strong class="winner" id="topProduct">—</strong><small>以紀錄筆數統計</small></article>
     </section>
 
@@ -51,12 +51,12 @@
 
     <section class="panel history-panel" id="history">
       <div class="panel-heading"><div><h2>價格歷史紀錄</h2><p>所有已建立的價格調整資料</p></div><div class="filters"><input id="search" placeholder="搜尋商品…" /><select id="filterProduct"><option value="">全部商品</option></select></div></div>
-      <div class="table-scroll"><table><thead><tr><th>商品名稱</th><th>調價日期</th><th>調價前</th><th>調價後</th><th>變動</th><th>資料來源</th><th>操作</th></tr></thead><tbody id="recordsBody"></tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th>商品名稱</th><th>調價日期</th><th>調價前</th><th>調價後</th><th>變動</th><th>漲跌幅</th><th>狀態</th><th>資料來源</th><th>操作</th></tr></thead><tbody id="recordsBody"></tbody></table></div>
       <div class="table-empty" id="emptyState" hidden>目前沒有符合條件的紀錄。</div>
     </section>
 
     <section class="panel form-panel" id="manage">
-      <div class="panel-heading"><div><h2>新增價格紀錄</h2><p>輸入官方調價資訊，系統會自動更新圖表與排行榜。</p></div><span class="tag blue-tag">DATA ENTRY</span></div>
+      <div class="panel-heading"><div><h2>新增價格紀錄</h2><p>輸入官方調價資訊，系統會自動判斷漲跌、計算百分比並更新排行榜。</p></div><span class="tag blue-tag">DATA ENTRY</span></div>
       <form id="recordForm">
         <div class="form-grid">
           <label>商品名稱<select id="product" required></select></label>

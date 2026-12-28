@@ -5,6 +5,16 @@ let products = [];
 const $ = id => document.getElementById(id);
 const money = value => `NT$ ${Number(value).toFixed(0)}`;
 
+// 統一計算價格變動，避免表格、統計與排行榜使用不同判斷方式。
+function getPriceChange(record) {
+  const oldPrice = Number(record.old_price);
+  const newPrice = Number(record.new_price);
+  const amount = newPrice - oldPrice;
+  const percentage = oldPrice > 0 ? (amount / oldPrice) * 100 : 0;
+  const status = amount > 0 ? "漲價" : amount < 0 ? "降價" : "持平";
+  return { amount, percentage, status };
+}
+
 async function api(url, options = {}) {
   const response = await fetch(url, { headers: { "Content-Type": "application/json" }, ...options });
   const data = await response.json();
@@ -35,15 +45,15 @@ async function refresh() {
 
 function renderStats() {
   $("recordCount").textContent = allRecords.length.toString().padStart(2, "0");
-  const total = allRecords.reduce((sum, r) => sum + Math.max(0, Number(r.new_price) - Number(r.old_price)), 0);
-  $("totalIncrease").textContent = money(total);
-  const counts = products.map(p => ({ name: p.name, count: allRecords.filter(r => r.product === p.name && Number(r.new_price) > Number(r.old_price)).length }));
+  const increaseCount = allRecords.filter(r => getPriceChange(r).amount > 0).length;
+  $("totalIncrease").textContent = `${increaseCount} 次`;
+  const counts = products.map(p => ({ name: p.name, count: allRecords.filter(r => r.product === p.name && getPriceChange(r).amount > 0).length }));
   counts.sort((a,b) => b.count - a.count);
   $("topProduct").textContent = counts[0]?.count ? counts[0].name : "尚無資料";
 }
 
 function renderRanking() {
-  const counts = products.map(p => ({ name: p.name, count: allRecords.filter(r => r.product === p.name && Number(r.new_price) > Number(r.old_price)).length }));
+  const counts = products.map(p => ({ name: p.name, count: allRecords.filter(r => r.product === p.name && getPriceChange(r).amount > 0).length }));
   counts.sort((a,b) => b.count - a.count);
   const max = Math.max(1, ...counts.map(x => x.count));
   $("ranking").innerHTML = counts.map((item, i) => `
@@ -78,9 +88,13 @@ function renderTable() {
     (!keyword || r.product.toLowerCase().includes(keyword) || (r.note || "").toLowerCase().includes(keyword)))
     .sort((a,b) => b.record_date.localeCompare(a.record_date));
   $("recordsBody").innerHTML = rows.map(r => {
-    const delta = Number(r.new_price) - Number(r.old_price);
+    const change = getPriceChange(r);
+    const amountText = `${change.amount > 0 ? "+" : change.amount < 0 ? "−" : ""}${money(Math.abs(change.amount))}`;
+    const percentText = `${change.percentage > 0 ? "+" : ""}${change.percentage.toFixed(2)}%`;
+    const statusClass = change.status === "漲價" ? "status-up" : change.status === "降價" ? "status-down" : "status-flat";
     return `<tr><td>${escapeHtml(r.product)}</td><td>${r.record_date}</td><td>${money(r.old_price)}</td><td>${money(r.new_price)}</td>
-      <td class="${delta > 0 ? "delta" : ""}">${delta > 0 ? "+" : ""}${money(delta)}</td>
+      <td class="${statusClass}">${amountText}</td><td class="${statusClass}">${percentText}</td>
+      <td><span class="status-pill ${statusClass}">${change.status}</span></td>
       <td>${r.source_url ? `<a class="source-link" href="${escapeHtml(r.source_url)}" target="_blank" rel="noopener">查看來源 ↗</a>` : '<span class="muted">待補來源</span>'}</td>
       <td><button class="action" onclick="editRecord(${r.id})">編輯</button><button class="action delete" onclick="deleteRecord(${r.id})">刪除</button></td></tr>`;
   }).join("");
