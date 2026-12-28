@@ -69,6 +69,10 @@ function renderStats() {
   const counts = products.map(p => ({ name: p.name, count: allRecords.filter(r => r.product === p.name && getPriceChange(r).amount > 0).length }));
   counts.sort((a,b) => b.count - a.count);
   $("topProduct").textContent = counts[0]?.count ? counts[0].name : "尚無資料";
+  const netAmount = allRecords.reduce((sum, r) => sum + getPriceChange(r).amount, 0);
+  $("netIncrease").textContent = `${netAmount >= 0 ? "+" : "−"}${money(Math.abs(netAmount))}`;
+  const withSource = allRecords.filter(r => (r.source_url || "").trim()).length;
+  $("sourceCoverage").textContent = allRecords.length ? `${Math.round(withSource / allRecords.length * 100)}%` : "0%";
 }
 
 function renderRanking() {
@@ -97,6 +101,28 @@ function renderChart(product) {
   });
 }
 
+function renderProductSummary() {
+  const rows = products.map(product => {
+    const history = allRecords.filter(r => r.product === product.name)
+      .sort((a, b) => a.record_date.localeCompare(b.record_date) || a.id - b.id);
+    if (!history.length) return { name: product.name, count: 0 };
+    const first = history[0];
+    const last = history[history.length - 1];
+    const start = Number(first.old_price);
+    const end = Number(last.new_price);
+    const change = end - start;
+    const rate = start > 0 ? change / start * 100 : 0;
+    return { name: product.name, count: history.length, start, end, change, rate };
+  });
+  $("summaryBody").innerHTML = rows.map(item => {
+    if (!item.count) return `<tr><td><strong>${escapeHtml(item.name)}</strong></td><td>0</td><td colspan="4" class="muted">尚無紀錄</td></tr>`;
+    const cls = item.change > 0 ? "status-up" : item.change < 0 ? "status-down" : "status-flat";
+    const amount = `${item.change > 0 ? "+" : item.change < 0 ? "−" : ""}${money(Math.abs(item.change))}`;
+    const rate = `${item.rate > 0 ? "+" : ""}${item.rate.toFixed(2)}%`;
+    return `<tr><td><strong>${escapeHtml(item.name)}</strong></td><td>${item.count}</td><td>${money(item.start)}</td><td>${money(item.end)}</td><td class="${cls}">${amount}</td><td class="${cls}">${rate}</td></tr>`;
+  }).join("");
+}
+
 function renderTable() {
   const keyword = $("search").value.trim().toLowerCase();
   const rows = allRecords.filter(r =>
@@ -117,6 +143,7 @@ function renderTable() {
       <td><button class="action" onclick="editRecord(${r.id})">編輯</button><button class="action delete" onclick="deleteRecord(${r.id})">刪除</button></td></tr>`;
   }).join("");
   $("emptyState").hidden = rows.length !== 0;
+  renderProductSummary();
 }
 
 async function editRecord(id) {
@@ -166,4 +193,26 @@ $("chartProduct").addEventListener("change", e => renderChart(e.target.value));
 $("filterProduct").addEventListener("change", refresh);
 $("filterYear").addEventListener("change", refresh);
 $("search").addEventListener("input", renderTable);
+$("exportCsv").addEventListener("click", () => {
+  if (!allRecords.length) {
+    $("formMessage").textContent = "目前沒有可匯出的價格紀錄。";
+    return;
+  }
+  const headers = ["商品", "調價日期", "調價前價格(NT$)", "調價後價格(NT$)", "變動金額(NT$)", "漲跌幅(%)", "狀態", "來源網址", "備註"];
+  const rows = allRecords.map(r => {
+    const change = getPriceChange(r);
+    return [r.product, r.record_date, r.old_price, r.new_price, change.amount, change.percentage.toFixed(2), change.status, r.source_url || "", r.note || ""];
+  });
+  const csvCell = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
+  const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `麥勾漲啦_價格紀錄_${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+});
 init();
