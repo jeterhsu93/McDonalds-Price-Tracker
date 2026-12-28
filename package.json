@@ -1,0 +1,14 @@
+{
+  "name": "mcprice",
+  "version": "1.0.0",
+  "description": "台灣麥當勞歷史價格追蹤系統",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "sqlite3": "^5.1.7"
+  }
+}

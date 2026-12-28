@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>McPrice｜麥當勞價格追蹤系統</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">M</div><div><b>McPrice</b><small>PRICE INTELLIGENCE</small></div></div>
+    <div class="nav-label">工作區</div>
+    <a class="nav active" href="#overview"><span>▦</span> 總覽儀表板</a>
+    <a class="nav" href="#history"><span>◷</span> 歷史價格紀錄</a>
+    <a class="nav" href="#manage"><span>＋</span> 新增價格資料</a>
+    <div class="sidebar-note"><b>研究範圍</b><p>台灣麥當勞<br>2021 — 2026</p><span class="status-dot"></span> 本機資料庫已啟用
+    </div>
+    <div class="sidebar-footer">WEB PROGRAMMING PROJECT<br>2026 · McPrice</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div><div class="eyebrow">PRICE MONITORING / TAIWAN</div><h1>價格追蹤儀表板</h1><p class="subtitle">掌握經典餐點的價格變化，觀察歷年調價趨勢。</p></div>
+      <div class="top-actions"><span class="live"><i></i> SQLite 已連線</span><button class="primary-btn" onclick="document.querySelector('#manage').scrollIntoView({behavior:'smooth'})">＋ 新增紀錄</button></div>
+    </header>
+
+    <section class="notice"><span class="notice-icon">i</span><div><b>資料提醒</b><span>目前內建資料為示範紀錄，並非已核實的歷史售價。正式提交前請依官方公告核對，並補上來源網址。</span></div></section>
+
+    <section class="stats" id="overview">
+      <article class="stat-card"><div class="stat-top"><span>追蹤商品</span><span class="stat-icon blue">▤</span></div><strong>03</strong><small>固定研究品項</small></article>
+      <article class="stat-card"><div class="stat-top"><span>價格紀錄</span><span class="stat-icon purple">◷</span></div><strong id="recordCount">—</strong><small>資料庫內的調價紀錄</small></article>
+      <article class="stat-card"><div class="stat-top"><span>累積調漲金額</span><span class="stat-icon orange">↗</span></div><strong id="totalIncrease">—</strong><small>依已輸入紀錄計算</small></article>
+      <article class="stat-card"><div class="stat-top"><span>最多調價商品</span><span class="stat-icon green">★</span></div><strong class="winner" id="topProduct">—</strong><small>以紀錄筆數統計</small></article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel chart-panel">
+        <div class="panel-heading"><div><h2>歷史價格趨勢</h2><p>依商品查看調價前後價格</p></div><select id="chartProduct" aria-label="選擇圖表商品"></select></div>
+        <div class="chart-wrap"><canvas id="priceChart"></canvas></div>
+        <div class="chart-foot"><span><i class="legend-dot"></i> 調價前</span><span><i class="legend-dot red"></i> 調價後</span><span class="muted">單位：新台幣（NT$）</span></div>
+      </article>
+      <article class="panel ranking-panel">
+        <div class="panel-heading"><div><h2>調價次數排行</h2><p>依資料庫紀錄筆數排序</p></div><span class="tag">RANKING</span></div>
+        <div id="ranking" class="ranking-list"></div>
+        <div class="ranking-tip">提醒：只有經核實的實際漲價紀錄才應納入排名。</div>
+      </article>
+    </section>
+
+    <section class="panel history-panel" id="history">
+      <div class="panel-heading"><div><h2>價格歷史紀錄</h2><p>所有已建立的價格調整資料</p></div><div class="filters"><input id="search" placeholder="搜尋商品…" /><select id="filterProduct"><option value="">全部商品</option></select></div></div>
+      <div class="table-scroll"><table><thead><tr><th>商品名稱</th><th>調價日期</th><th>調價前</th><th>調價後</th><th>變動</th><th>資料來源</th><th>操作</th></tr></thead><tbody id="recordsBody"></tbody></table></div>
+      <div class="table-empty" id="emptyState" hidden>目前沒有符合條件的紀錄。</div>
+    </section>
+
+    <section class="panel form-panel" id="manage">
+      <div class="panel-heading"><div><h2>新增價格紀錄</h2><p>輸入官方調價資訊，系統會自動更新圖表與排行榜。</p></div><span class="tag blue-tag">DATA ENTRY</span></div>
+      <form id="recordForm">
+        <div class="form-grid">
+          <label>商品名稱<select id="product" required></select></label>
+          <label>調價日期<input id="date" type="date" required></label>
+          <label>調價前價格（NT$）<input id="oldPrice" type="number" min="0" step="0.5" placeholder="例如 65" required></label>
+          <label>調價後價格（NT$）<input id="newPrice" type="number" min="0" step="0.5" placeholder="例如 70" required></label>
+          <label class="wide">官方來源網址<input id="source" type="url" placeholder="https://..."></label>
+          <label class="wide">備註<textarea id="note" rows="2" placeholder="例如：官方公告調整單點售價；請註明規格或套餐組合。"></textarea></label>
+        </div>
+        <div class="form-bottom"><span id="formMessage">請確認價格與來源資料正確。</span><button class="primary-btn" type="submit">儲存價格紀錄　→</button></div>
+      </form>
+    </section>
+    <footer>McPrice · 台灣麥當勞價格追蹤系統 <span>資料需以官方公告為準</span></footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
