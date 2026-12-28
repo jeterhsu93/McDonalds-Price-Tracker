@@ -40,9 +40,13 @@
 
     <section class="content-grid">
       <article class="panel chart-panel">
-        <div class="panel-heading"><div><h2>歷史價格趨勢</h2><p>依商品與年份查看調價前後價格</p></div><select id="chartProduct" aria-label="選擇圖表商品"></select></div>
+        <div class="panel-heading"><div><h2>歷史價格趨勢</h2><p>實線為已知售價；紫色虛線為依明確調幅累加的推估價格</p></div><select id="chartProduct" aria-label="選擇圖表商品"></select></div>
         <div class="chart-wrap"><canvas id="priceChart"></canvas></div>
-        <div class="chart-foot"><span><i class="legend-dot"></i> 調價前</span><span><i class="legend-dot red"></i> 調價後</span><span class="muted">單位：新台幣（NT$）</span></div>
+        <div class="chart-foot"><span><i class="legend-dot"></i> 調價前</span><span><i class="legend-dot red"></i> 調價後</span><span style="color:#8b78c9;font-weight:700">┄ 推估價格</span><span style="color:#e65c62;font-weight:700">● 調價事件（可點擊）</span><span class="muted">單位：新台幣（NT$）</span></div>
+        <div class="chart-event-timeline">
+          <div class="mini-heading"><b>同商品歷史調價事件</b><span>事件調幅不代表完整售價</span></div>
+          <div id="chartEventTimeline" class="chart-event-list"></div>
+        </div>
       </article>
       <article class="panel ranking-panel">
         <div class="panel-heading"><div><h2>漲價次數排行</h2><p>只計算調價後價格高於調價前的紀錄</p></div><span class="tag">RANKING</span></div>

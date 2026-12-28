@@ -2,6 +2,7 @@ let chart;
 let yearlyEventChart;
 let productEventChart;
 let allRecords = [];
+let allChartRecords = [];
 let allEvents = [];
 let products = [];
 
@@ -48,7 +49,10 @@ function populateProductDetails() {
 }
 
 function populateYearOptions() {
-  const years = [...new Set(allRecords.map(r => r.record_date.slice(0, 4)))].sort().reverse();
+  const years = [...new Set([
+    ...allChartRecords.map(r => r.record_date.slice(0, 4)),
+    ...allEvents.map(event => event.event_date.slice(0, 4))
+  ])].sort().reverse();
   const current = $("filterYear").value;
   $("filterYear").innerHTML = '<option value="">全部年份</option>' +
     years.map(year => `<option value="${year}">${year} 年</option>`).join("");
@@ -59,6 +63,7 @@ async function refresh() {
   const params = new URLSearchParams();
   if ($("filterProduct").value) params.set("product", $("filterProduct").value);
   if ($("filterYear").value) params.set("year", $("filterYear").value);
+  allChartRecords = await api("/api/records");
   allRecords = await api(`/api/records?${params.toString()}`);
   renderStats();
   renderRanking();
@@ -93,20 +98,191 @@ function renderRanking() {
 }
 
 function renderChart(product) {
-  const rows = allRecords.filter(r => r.product === product).sort((a,b) => a.record_date.localeCompare(b.record_date));
+  const selectedYear = $("filterYear").value;
+  // 圖表使用完整價格資料，不受歷史紀錄表格的商品篩選影響。
+  const rows = allChartRecords.filter(r =>
+    r.product === product && (!selectedYear || r.record_date.slice(0, 4) === selectedYear)
+  ).sort((a, b) => a.record_date.localeCompare(b.record_date));
+
+  const events = allEvents.filter(event =>
+    event.product === product &&
+    (!selectedYear || event.event_date.slice(0, 4) === selectedYear)
+  ).sort((a, b) => a.event_date.localeCompare(b.event_date));
+
+  // 每年固定加入 03/31 年度觀察點，方便跨年度比較。
+  // 年度點只呈現「依已知價格基準及明確調幅推算」的參考值，不代表當日實際售價。
+  const annualCheckpoints = Array.from({ length: 6 }, (_, index) => `${2021 + index}-03-31`)
+    .filter(date => !selectedYear || date.slice(0, 4) === selectedYear);
+
+  const labels = [...new Set([
+    ...rows.map(row => row.record_date),
+    ...events.map(event => event.event_date),
+    ...annualCheckpoints
+  ])].sort();
+
+  const oldPriceByDate = new Map(rows.map(row => [row.record_date, Number(row.old_price)]));
+  const newPriceByDate = new Map(rows.map(row => [row.record_date, Number(row.new_price)]));
+
+  // 以目前資料中最早一筆可用的調價後價格作為推估起點，
+  // 後續只累加金額明確且非部分適用／待核對的事件。
+  const anchor = [...rows].sort((a, b) => a.record_date.localeCompare(b.record_date))[0];
+  const estimateByDate = new Map();
+  if (anchor) {
+    const anchorDate = anchor.record_date;
+    const anchorPrice = Number(anchor.new_price);
+    const laterEvents = allEvents
+      .filter(event => event.product === product && event.event_date > anchorDate)
+      .sort((a, b) => a.event_date.localeCompare(b.event_date));
+
+    const isCountableEvent = event => {
+      const amount = Number(event.amount);
+      const detail = String(event.detail || "");
+      const status = String(event.verification_status || "");
+      const hasExactAmount =
+        event.amount !== null &&
+        event.amount !== undefined &&
+        Number.isFinite(amount);
+      const isPartialOrPending =
+        detail.includes("部分") ||
+        status.includes("部分") ||
+        status.includes("待核對") ||
+        String(event.amount_label || "").includes("待核對");
+      return hasExactAmount && !isPartialOrPending;
+    };
+
+    const priceAtDate = date => {
+      let price = anchorPrice;
+      laterEvents
+        .filter(event => event.event_date <= date && isCountableEvent(event))
+        .forEach(event => { price += Number(event.amount); });
+      return price;
+    };
+
+    // 保留原始價格紀錄及調價事件的推估節點。
+    estimateByDate.set(anchorDate, anchorPrice);
+    laterEvents.forEach(event => {
+      estimateByDate.set(event.event_date, priceAtDate(event.event_date));
+    });
+
+    // 年度觀察點：基準日期之前不補值，避免製造沒有根據的歷史價格。
+    annualCheckpoints.forEach(date => {
+      if (date >= anchorDate) estimateByDate.set(date, priceAtDate(date));
+    });
+  }
+
   if (chart) chart.destroy();
   chart = new Chart($("priceChart"), {
     type: "line",
-    data: { labels: rows.map(r => r.record_date), datasets: [
-      { label: "調價前", data: rows.map(r => Number(r.old_price)), borderColor: "#477ce2", backgroundColor: "#477ce2", tension: .25, pointRadius: 4, borderWidth: 2 },
-      { label: "調價後", data: rows.map(r => Number(r.new_price)), borderColor: "#e65c62", backgroundColor: "#e65c62", tension: .25, pointRadius: 4, borderWidth: 2 }
-    ]},
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
-      scales: { x: { grid: { display: false }, ticks: { color: "#9aa5b4", font: { size: 9 } } },
-        y: { grid: { color: "#eff2f7" }, ticks: { color: "#9aa5b4", font: { size: 9 }, callback: v => "$" + v } } } }
-  });
-}
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "調價前售價",
+          data: labels.map(date => oldPriceByDate.has(date) ? oldPriceByDate.get(date) : null),
+          borderColor: "#477ce2", backgroundColor: "#477ce2",
+          tension: .25, pointRadius: 4, pointHoverRadius: 6, borderWidth: 2, spanGaps: true
+        },
+        {
+          label: "調價後售價",
+          data: labels.map(date => newPriceByDate.has(date) ? newPriceByDate.get(date) : null),
+          borderColor: "#e65c62", backgroundColor: "#e65c62",
+          tension: .25, pointRadius: 4, pointHoverRadius: 6, borderWidth: 2, spanGaps: true
+        },
+        {
+          label: "年度觀察點推估價格（非實際售價）",
+          data: labels.map(date => estimateByDate.has(date) ? estimateByDate.get(date) : null),
+          borderColor: "#8b78c9", backgroundColor: "#8b78c9",
+          borderDash: [7, 5], tension: .25, pointRadius: 4, pointHoverRadius: 7,
+          borderWidth: 2.5, spanGaps: true
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      onClick: (mouseEvent, activeElements, currentChart) => {
+        const hit = (currentChart.$eventMarkers || []).find(marker => Math.abs(marker.x - mouseEvent.x) <= 12);
+        if (!hit) return;
+        if (hit.event.source_url) {
+          window.open(hit.event.source_url, "_blank", "noopener,noreferrer");
+        } else {
+          alert(`${hit.event.event_date}\n${hit.event.product}\n${hit.event.amount_label || "調幅待核對"}\n${hit.event.detail}`);
+        }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: context => context.parsed.y === null
+              ? ""
+              : `${context.dataset.label}：NT$ ${context.parsed.y}`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: "#9aa5b4", font: { size: 9 }, autoSkip: true, maxRotation: 0 } },
+        y: { grid: { color: "#eff2f7" }, ticks: { color: "#9aa5b4", font: { size: 9 }, callback: value => "$" + value } }
+      }
+    },
+    plugins: [{
+      id: "historicalEventMarkers",
+      afterDatasetsDraw(currentChart) {
+        const { ctx, chartArea, scales } = currentChart;
+        if (!chartArea || !scales.x) return;
+        currentChart.$eventMarkers = [];
+        events.forEach((event, index) => {
+          const labelIndex = labels.indexOf(event.event_date);
+          if (labelIndex < 0) return;
+          const x = scales.x.getPixelForValue(labelIndex);
+          const sameDateBefore = events.slice(0, index).filter(item => item.event_date === event.event_date).length;
+          const markerY = chartArea.top + 10 + (sameDateBefore % 3) * 17;
 
+          ctx.save();
+          ctx.strokeStyle = "rgba(210, 86, 91, .65)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(x, markerY + 6);
+          ctx.lineTo(x, chartArea.bottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = "#e65c62";
+          ctx.beginPath();
+          ctx.arc(x, markerY, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          const tag = event.amount_label || "待核對";
+          ctx.font = "10px sans-serif";
+          const textWidth = ctx.measureText(tag).width;
+          const tagX = Math.min(Math.max(x + 8, chartArea.left + 2), chartArea.right - textWidth - 14);
+          ctx.fillStyle = "rgba(255,255,255,.96)";
+          ctx.fillRect(tagX - 3, markerY - 8, textWidth + 8, 16);
+          ctx.fillStyle = "#bd5158";
+          ctx.fillText(tag, tagX, markerY + 3);
+          ctx.restore();
+
+          currentChart.$eventMarkers.push({ x, event });
+        });
+      }
+    }]
+  });
+
+  const timeline = $("chartEventTimeline");
+  if (!events.length) {
+    timeline.innerHTML = '<div class="chart-event-empty">此商品在目前篩選條件下沒有已建檔的調價事件。</div>';
+    return;
+  }
+  timeline.innerHTML = events.map(event => `
+    <article class="chart-event-item">
+      <div class="chart-event-date">${escapeHtml(event.event_date)}</div>
+      <div class="chart-event-copy"><strong>${escapeHtml(event.amount_label || "調幅待核對")}</strong>
+        <span>${escapeHtml(event.detail)}</span>
+        <a href="${escapeHtml(event.source_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(event.source_name)} ↗</a>
+      </div>
+      <span class="chart-event-status">${escapeHtml(event.verification_status)}</span>
+    </article>`).join("");
+}
 
 function renderEvents() {
   const filtered = allEvents.filter(event => {

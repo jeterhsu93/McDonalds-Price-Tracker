@@ -46,3 +46,20 @@
 .annual-table-wrap td{font-size:10px}
 @media(max-width:850px){.annual-charts{grid-template-columns:1fr}}
 @media(max-width:600px){.annual-kpis{grid-template-columns:1fr}.annual-chart-wrap{height:190px}}
+
+
+/* V8：價格走勢與調價事件分層呈現，避免把調幅誤當成售價 */
+.chart-event-timeline{margin-top:16px;padding-top:13px;border-top:1px solid #edf1f6}
+.chart-event-timeline .mini-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px}
+.chart-event-timeline .mini-heading b{font-size:11px;color:#344258}
+.chart-event-timeline .mini-heading span{font-size:9px;color:#9aa5b4}
+.chart-event-list{display:flex;flex-direction:column;gap:8px}
+.chart-event-item{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 11px;border:1px solid #edf1f7;border-radius:8px;background:#fbfcfe}
+.chart-event-date{font-size:10px;color:#7e8ba0;font-weight:700;padding-top:2px}
+.chart-event-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.chart-event-copy strong{font-size:11px;color:#c45e62}
+.chart-event-copy span{font-size:10px;color:#68768a;white-space:normal;line-height:1.55}
+.chart-event-copy a{font-size:9px;color:#477ce2;text-decoration:none;overflow-wrap:anywhere}
+.chart-event-status{font-size:9px;color:#78869a;background:#f0f3f8;padding:4px 6px;border-radius:5px;line-height:1.5}
+.chart-event-empty{font-size:10px;color:#9aa5b4;padding:12px;background:#f8fafd;border-radius:7px}
+@media(max-width:700px){.chart-event-item{grid-template-columns:1fr;gap:5px}.chart-event-status{justify-self:start}}
