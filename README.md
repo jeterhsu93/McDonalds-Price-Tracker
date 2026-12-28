@@ -1,5 +1,4 @@
-# McPrice｜台灣麥當勞價格追蹤系統
-
+# 麥勾漲啦｜台灣麥當勞價格追蹤系統
 以 HTML、CSS、JavaScript、Node.js、Express、SQLite 製作的價格追蹤網站。
 
 ## 功能
