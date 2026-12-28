@@ -51,6 +51,19 @@
       </article>
     </section>
 
+    <section class="panel annual-panel" id="annualAnalysis">
+      <div class="panel-heading"><div><h2>年度漲價趨勢分析</h2><p>依已建檔的歷史調價事件統計；不代表每年完整的全部調價紀錄。</p></div><span class="tag">YEARLY ANALYSIS</span></div>
+      <div class="annual-kpis" id="annualKpis"></div>
+      <div class="annual-charts">
+        <div class="annual-chart-card"><div class="mini-heading"><b>各年度調價事件數</b><span>單位：件</span></div><div class="annual-chart-wrap"><canvas id="yearlyEventChart"></canvas></div></div>
+        <div class="annual-chart-card"><div class="mini-heading"><b>各商品調價事件次數</b><span>單位：件</span></div><div class="annual-chart-wrap"><canvas id="productEventChart"></canvas></div></div>
+      </div>
+      <div class="annual-table-wrap"><div class="mini-heading"><b>年度統計明細</b><span>僅加總有明確金額的事件</span></div>
+        <div class="table-scroll"><table><thead><tr><th>年份</th><th>調價事件數</th><th>有明確調幅</th><th>待核對金額</th><th>已知調幅合計</th></tr></thead><tbody id="annualTableBody"></tbody></table></div>
+      </div>
+      <div class="event-note">統計口徑：以目前資料庫已建檔事件計數；「已知調幅合計」只加總有明確數字的公告／報導，不代表同一商品的累積售價漲幅，也不包含待核對項目。</div>
+    </section>
+
     <section class="panel history-panel" id="history">
       <div class="panel-heading"><div><h2>價格歷史紀錄</h2><p>可依商品、年份或關鍵字篩選</p></div>
         <div class="filters"><input id="search" placeholder="搜尋商品或備註…" aria-label="搜尋商品或備註"><select id="filterProduct" aria-label="依商品篩選"><option value="">全部商品</option></select><select id="filterYear" aria-label="依年份篩選"><option value="">全部年份</option></select><button class="export-btn" id="exportCsv" type="button">↓ 匯出 CSV</button></div>

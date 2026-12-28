@@ -1,4 +1,6 @@
 let chart;
+let yearlyEventChart;
+let productEventChart;
 let allRecords = [];
 let allEvents = [];
 let products = [];
@@ -62,6 +64,7 @@ async function refresh() {
   renderRanking();
   renderTable();
   renderEvents();
+  renderAnnualAnalysis();
   renderChart($("chartProduct").value || products[0]?.name);
 }
 
@@ -129,6 +132,67 @@ function renderEvents() {
       <td><a class="source-link" href="${escapeHtml(event.source_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(event.source_name)} ↗</a></td>
     </tr>`).join("");
   if (!filtered.length) $("eventsBody").innerHTML = '<tr><td colspan="6" class="muted">目前沒有符合條件的調價事件。</td></tr>';
+}
+
+function renderAnnualAnalysis() {
+  const years = ["2021", "2022", "2023", "2024", "2025", "2026"];
+  const selectedProduct = $("filterProduct").value;
+  const selectedYear = $("filterYear").value;
+  const keyword = $("search").value.trim().toLowerCase();
+  const events = allEvents.filter(event => {
+    const productMatch = !selectedProduct || event.product === selectedProduct;
+    const yearMatch = !selectedYear || event.event_date.slice(0, 4) === selectedYear;
+    const keywordMatch = !keyword || [event.product, event.detail, event.source_name, event.verification_status]
+      .some(value => String(value || "").toLowerCase().includes(keyword));
+    return productMatch && yearMatch && keywordMatch;
+  });
+
+  const yearStats = years.map(year => {
+    const rows = events.filter(event => event.event_date.slice(0, 4) === year);
+    const exact = rows.filter(event => event.amount !== null && event.amount !== undefined);
+    return { year, count: rows.length, exactCount: exact.length,
+      pendingCount: rows.length - exact.length,
+      knownAmount: exact.reduce((sum, event) => sum + Number(event.amount), 0) };
+  });
+  const productStats = (selectedProduct ? products.filter(p => p.name === selectedProduct) : products).map(product => ({
+    name: product.name,
+    count: events.filter(event => event.product === product.name).length
+  }));
+  productStats.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh-Hant"));
+
+  const totalCount = events.length;
+  const activeYears = yearStats.filter(item => item.count > 0).length;
+  const topProduct = productStats[0]?.count ? productStats[0].name : "尚無資料";
+  $("annualKpis").innerHTML = `
+    <div><strong>${totalCount}</strong><span>已建檔調價事件</span></div>
+    <div><strong>${activeYears}</strong><span>有事件紀錄的年份</span></div>
+    <div><strong>${escapeHtml(topProduct)}</strong><span>目前事件最多的商品</span></div>`;
+
+  if (yearlyEventChart) yearlyEventChart.destroy();
+  yearlyEventChart = new Chart($("yearlyEventChart"), {
+    type: "bar",
+    data: { labels: years, datasets: [{ label: "調價事件數", data: yearStats.map(item => item.count),
+      backgroundColor: "#7c9fe8", borderRadius: 5, maxBarThickness: 34 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => `${context.parsed.y} 件` } } },
+      scales: { x: { grid: { display: false }, ticks: { color: "#8e9bad", font: { size: 10 } } },
+        y: { beginAtZero: true, ticks: { precision: 0, stepSize: 1, color: "#8e9bad", font: { size: 9 } }, grid: { color: "#eff2f7" } } } }
+  });
+
+  if (productEventChart) productEventChart.destroy();
+  productEventChart = new Chart($("productEventChart"), {
+    type: "bar",
+    data: { labels: productStats.map(item => item.name), datasets: [{ label: "調價事件次數", data: productStats.map(item => item.count),
+      backgroundColor: ["#7c9fe8", "#8fcab2", "#e6b477"], borderRadius: 5, maxBarThickness: 30 }] },
+    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => `${context.parsed.x} 件` } } },
+      scales: { x: { beginAtZero: true, ticks: { precision: 0, stepSize: 1, color: "#8e9bad", font: { size: 9 } }, grid: { color: "#eff2f7" } },
+        y: { grid: { display: false }, ticks: { color: "#66758b", font: { size: 10 } } } } }
+  });
+
+  $("annualTableBody").innerHTML = yearStats.map(item => `<tr>
+    <td><strong>${item.year}</strong></td><td>${item.count}</td><td>${item.exactCount}</td><td>${item.pendingCount}</td>
+    <td>${item.exactCount ? `+NT$ ${item.knownAmount}` : "—"}</td></tr>`).join("");
 }
 
 function renderProductSummary() {
@@ -222,7 +286,7 @@ $("product").addEventListener("change", populateProductDetails);
 $("chartProduct").addEventListener("change", e => renderChart(e.target.value));
 $("filterProduct").addEventListener("change", refresh);
 $("filterYear").addEventListener("change", refresh);
-$("search").addEventListener("input", () => { renderTable(); renderEvents(); });
+$("search").addEventListener("input", () => { renderTable(); renderEvents(); renderAnnualAnalysis(); });
 $("exportCsv").addEventListener("click", () => {
   if (!allRecords.length) {
     $("formMessage").textContent = "目前沒有可匯出的價格紀錄。";

@@ -29,3 +29,20 @@
 .event-status{display:inline-block;padding:5px 8px;border-radius:6px;background:#f4f6fa;color:#65738a;font-size:10px;line-height:1.5}
 .event-note{margin-top:12px;padding:11px 13px;background:#fff9eb;border:1px solid #f3e8c8;border-radius:8px;color:#88713b;font-size:10px;line-height:1.7}
 @media(max-width:700px){.event-summary{grid-template-columns:1fr}.event-detail{min-width:190px}}
+
+
+/* V7：年度漲價趨勢分析 */
+.annual-panel{margin-bottom:17px}
+.annual-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 15px}
+.annual-kpis>div{display:flex;flex-direction:column;gap:5px;padding:13px 15px;border:1px solid #edf1f7;border-radius:9px;background:#f7f9fd;min-width:0}
+.annual-kpis strong{font-size:20px;color:#263449;overflow-wrap:anywhere}
+.annual-kpis span{font-size:10px;color:#929cab}
+.annual-charts{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.annual-chart-card,.annual-table-wrap{border:1px solid #edf1f7;border-radius:9px;padding:13px 14px;min-width:0}
+.mini-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#40516a;font-size:11px;margin-bottom:8px}
+.mini-heading span{color:#a0aaba;font-size:9px;font-weight:400}
+.annual-chart-wrap{height:205px;position:relative}
+.annual-table-wrap{margin-top:13px}
+.annual-table-wrap td{font-size:10px}
+@media(max-width:850px){.annual-charts{grid-template-columns:1fr}}
+@media(max-width:600px){.annual-kpis{grid-template-columns:1fr}.annual-chart-wrap{height:190px}}
