@@ -5,7 +5,6 @@ let products = [];
 const $ = id => document.getElementById(id);
 const money = value => `NT$ ${Number(value).toFixed(0)}`;
 
-// 統一計算價格變動，避免表格、統計與排行榜使用不同判斷方式。
 function getPriceChange(record) {
   const oldPrice = Number(record.old_price);
   const newPrice = Number(record.new_price);
@@ -29,14 +28,34 @@ async function init() {
     $("product").innerHTML = options;
     $("chartProduct").innerHTML = options;
     $("filterProduct").innerHTML += options;
+    $("productCount").textContent = String(products.length).padStart(2, "0");
+    populateProductDetails();
+    populateYearOptions();
     await refresh();
   } catch (error) {
     $("formMessage").textContent = error.message;
   }
 }
 
+function populateProductDetails() {
+  const selected = products.find(p => p.name === $("product").value);
+  $("category").value = selected?.category || "未分類";
+  $("specification").value = selected?.specification || "請核對商品規格";
+}
+
+function populateYearOptions() {
+  const years = [...new Set(allRecords.map(r => r.record_date.slice(0, 4)))].sort().reverse();
+  const current = $("filterYear").value;
+  $("filterYear").innerHTML = '<option value="">全部年份</option>' +
+    years.map(year => `<option value="${year}">${year} 年</option>`).join("");
+  $("filterYear").value = years.includes(current) ? current : "";
+}
+
 async function refresh() {
-  allRecords = await api("/api/records");
+  const params = new URLSearchParams();
+  if ($("filterProduct").value) params.set("product", $("filterProduct").value);
+  if ($("filterYear").value) params.set("year", $("filterYear").value);
+  allRecords = await api(`/api/records?${params.toString()}`);
   renderStats();
   renderRanking();
   renderTable();
@@ -44,7 +63,7 @@ async function refresh() {
 }
 
 function renderStats() {
-  $("recordCount").textContent = allRecords.length.toString().padStart(2, "0");
+  $("recordCount").textContent = String(allRecords.length).padStart(2, "0");
   const increaseCount = allRecords.filter(r => getPriceChange(r).amount > 0).length;
   $("totalIncrease").textContent = `${increaseCount} 次`;
   const counts = products.map(p => ({ name: p.name, count: allRecords.filter(r => r.product === p.name && getPriceChange(r).amount > 0).length }));
@@ -65,15 +84,12 @@ function renderRanking() {
 
 function renderChart(product) {
   const rows = allRecords.filter(r => r.product === product).sort((a,b) => a.record_date.localeCompare(b.record_date));
-  const labels = rows.map(r => r.record_date);
-  const before = rows.map(r => Number(r.old_price));
-  const after = rows.map(r => Number(r.new_price));
   if (chart) chart.destroy();
   chart = new Chart($("priceChart"), {
     type: "line",
-    data: { labels, datasets: [
-      { label: "調價前", data: before, borderColor: "#477ce2", backgroundColor: "#477ce2", tension: .25, pointRadius: 4, borderWidth: 2 },
-      { label: "調價後", data: after, borderColor: "#e65c62", backgroundColor: "#e65c62", tension: .25, pointRadius: 4, borderWidth: 2 }
+    data: { labels: rows.map(r => r.record_date), datasets: [
+      { label: "調價前", data: rows.map(r => Number(r.old_price)), borderColor: "#477ce2", backgroundColor: "#477ce2", tension: .25, pointRadius: 4, borderWidth: 2 },
+      { label: "調價後", data: rows.map(r => Number(r.new_price)), borderColor: "#e65c62", backgroundColor: "#e65c62", tension: .25, pointRadius: 4, borderWidth: 2 }
     ]},
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
       scales: { x: { grid: { display: false }, ticks: { color: "#9aa5b4", font: { size: 9 } } },
@@ -83,19 +99,21 @@ function renderChart(product) {
 
 function renderTable() {
   const keyword = $("search").value.trim().toLowerCase();
-  const selected = $("filterProduct").value;
-  const rows = allRecords.filter(r => (!selected || r.product === selected) &&
-    (!keyword || r.product.toLowerCase().includes(keyword) || (r.note || "").toLowerCase().includes(keyword)))
-    .sort((a,b) => b.record_date.localeCompare(a.record_date));
+  const rows = allRecords.filter(r =>
+    !keyword || r.product.toLowerCase().includes(keyword) || (r.note || "").toLowerCase().includes(keyword)
+  ).sort((a,b) => b.record_date.localeCompare(a.record_date));
   $("recordsBody").innerHTML = rows.map(r => {
     const change = getPriceChange(r);
     const amountText = `${change.amount > 0 ? "+" : change.amount < 0 ? "−" : ""}${money(Math.abs(change.amount))}`;
     const percentText = `${change.percentage > 0 ? "+" : ""}${change.percentage.toFixed(2)}%`;
     const statusClass = change.status === "漲價" ? "status-up" : change.status === "降價" ? "status-down" : "status-flat";
-    return `<tr><td>${escapeHtml(r.product)}</td><td>${r.record_date}</td><td>${money(r.old_price)}</td><td>${money(r.new_price)}</td>
+    const product = products.find(p => p.name === r.product);
+    const spec = product?.specification || "規格待核對";
+    return `<tr><td><strong>${escapeHtml(r.product)}</strong><small class="spec-note">${escapeHtml(spec)}</small></td>
+      <td>${r.record_date}</td><td>${money(r.old_price)}</td><td>${money(r.new_price)}</td>
       <td class="${statusClass}">${amountText}</td><td class="${statusClass}">${percentText}</td>
       <td><span class="status-pill ${statusClass}">${change.status}</span></td>
-      <td>${r.source_url ? `<a class="source-link" href="${escapeHtml(r.source_url)}" target="_blank" rel="noopener">查看來源 ↗</a>` : '<span class="muted">待補來源</span>'}</td>
+      <td>${r.source_url ? `<a class="source-link" href="${escapeHtml(r.source_url)}" target="_blank" rel="noopener noreferrer">開啟來源 ↗</a>` : '<span class="muted">待補來源</span>'}</td>
       <td><button class="action" onclick="editRecord(${r.id})">編輯</button><button class="action delete" onclick="deleteRecord(${r.id})">刪除</button></td></tr>`;
   }).join("");
   $("emptyState").hidden = rows.length !== 0;
@@ -108,8 +126,9 @@ async function editRecord(id) {
   const date = prompt("日期 YYYY-MM-DD：", r.record_date); if (date === null) return;
   const oldPrice = prompt("調價前價格：", r.old_price); if (oldPrice === null) return;
   const newPrice = prompt("調價後價格：", r.new_price); if (newPrice === null) return;
-  const source = prompt("來源網址：", r.source_url || ""); if (source === null) return;
-  await api(`/api/records/${id}`, { method: "PUT", body: JSON.stringify({ product, record_date: date, old_price: oldPrice, new_price: newPrice, source_url: source, note: r.note }) });
+  const source = prompt("來源網址（可留空）：", r.source_url || ""); if (source === null) return;
+  const note = prompt("備註：", r.note || ""); if (note === null) return;
+  await api(`/api/records/${id}`, { method: "PUT", body: JSON.stringify({ product, record_date: date, old_price: oldPrice, new_price: newPrice, source_url: source, note, price_type: r.price_type }) });
   await refresh();
 }
 
@@ -128,18 +147,23 @@ $("recordForm").addEventListener("submit", async event => {
   const payload = {
     product: $("product").value, record_date: $("date").value,
     old_price: $("oldPrice").value, new_price: $("newPrice").value,
-    source_url: $("source").value, note: $("note").value,
+    source_url: $("source").value.trim(), note: $("note").value,
     price_type: "官方調價"
   };
   try {
     await api("/api/records", { method: "POST", body: JSON.stringify(payload) });
     $("recordForm").reset();
-    $("formMessage").textContent = "已成功儲存，圖表與排行榜已更新。";
+    populateProductDetails();
+    $("formMessage").textContent = "已成功儲存。請另行確認來源內容與商品規格。";
     await refresh();
-  } catch (error) { $("formMessage").textContent = error.message; }
+  } catch (error) {
+    $("formMessage").textContent = error.message;
+  }
 });
 
+$("product").addEventListener("change", populateProductDetails);
 $("chartProduct").addEventListener("change", e => renderChart(e.target.value));
-$("filterProduct").addEventListener("change", renderTable);
+$("filterProduct").addEventListener("change", refresh);
+$("filterYear").addEventListener("change", refresh);
 $("search").addEventListener("input", renderTable);
 init();
