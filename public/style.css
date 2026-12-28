@@ -17,3 +17,15 @@
 .summary-panel td{font-size:11px}
 @media(max-width:1100px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.stats{grid-template-columns:1fr}.filters{align-items:stretch}.filters>*{width:100%}}
+
+
+/* V6：來源可追溯的歷史調價事件 */
+.events-panel{margin-bottom:17px}
+.event-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.event-summary>div{background:#f6f8fc;border:1px solid #edf1f7;border-radius:9px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.event-summary strong{font-size:21px;color:#263449}
+.event-summary span{font-size:10px;color:#929cab}
+.event-detail{min-width:260px;max-width:420px;white-space:normal;line-height:1.65}
+.event-status{display:inline-block;padding:5px 8px;border-radius:6px;background:#f4f6fa;color:#65738a;font-size:10px;line-height:1.5}
+.event-note{margin-top:12px;padding:11px 13px;background:#fff9eb;border:1px solid #f3e8c8;border-radius:8px;color:#88713b;font-size:10px;line-height:1.7}
+@media(max-width:700px){.event-summary{grid-template-columns:1fr}.event-detail{min-width:190px}}

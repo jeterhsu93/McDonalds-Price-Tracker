@@ -1,5 +1,6 @@
 let chart;
 let allRecords = [];
+let allEvents = [];
 let products = [];
 
 const $ = id => document.getElementById(id);
@@ -24,6 +25,7 @@ async function api(url, options = {}) {
 async function init() {
   try {
     products = await api("/api/products");
+    allEvents = await api("/api/events");
     const options = products.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join("");
     $("product").innerHTML = options;
     $("chartProduct").innerHTML = options;
@@ -59,6 +61,7 @@ async function refresh() {
   renderStats();
   renderRanking();
   renderTable();
+  renderEvents();
   renderChart($("chartProduct").value || products[0]?.name);
 }
 
@@ -99,6 +102,33 @@ function renderChart(product) {
       scales: { x: { grid: { display: false }, ticks: { color: "#9aa5b4", font: { size: 9 } } },
         y: { grid: { color: "#eff2f7" }, ticks: { color: "#9aa5b4", font: { size: 9 }, callback: v => "$" + v } } } }
   });
+}
+
+
+function renderEvents() {
+  const filtered = allEvents.filter(event => {
+    const productMatch = !$("filterProduct").value || event.product === $("filterProduct").value;
+    const yearMatch = !$("filterYear").value || event.event_date.slice(0, 4) === $("filterYear").value;
+    const keyword = $("search").value.trim().toLowerCase();
+    const keywordMatch = !keyword || [event.product, event.detail, event.source_name, event.verification_status]
+      .some(value => String(value || "").toLowerCase().includes(keyword));
+    return productMatch && yearMatch && keywordMatch;
+  });
+  const exactAmounts = filtered.filter(event => event.amount !== null && event.amount !== undefined);
+  $("eventSummary").innerHTML = `
+    <div><strong>${filtered.length}</strong><span>調價事件</span></div>
+    <div><strong>${exactAmounts.length}</strong><span>有明確調幅</span></div>
+    <div><strong>${filtered.length - exactAmounts.length}</strong><span>待核對個別金額</span></div>`;
+  $("eventsBody").innerHTML = filtered.map(event => `
+    <tr>
+      <td>${escapeHtml(event.event_date)}</td>
+      <td><strong>${escapeHtml(event.product)}</strong></td>
+      <td class="${event.event_type === "調漲" ? "status-up" : "status-flat"}">${escapeHtml(event.amount_label || "待核對")}</td>
+      <td class="event-detail">${escapeHtml(event.detail)}</td>
+      <td><span class="event-status">${escapeHtml(event.verification_status)}</span></td>
+      <td><a class="source-link" href="${escapeHtml(event.source_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(event.source_name)} ↗</a></td>
+    </tr>`).join("");
+  if (!filtered.length) $("eventsBody").innerHTML = '<tr><td colspan="6" class="muted">目前沒有符合條件的調價事件。</td></tr>';
 }
 
 function renderProductSummary() {
@@ -192,7 +222,7 @@ $("product").addEventListener("change", populateProductDetails);
 $("chartProduct").addEventListener("change", e => renderChart(e.target.value));
 $("filterProduct").addEventListener("change", refresh);
 $("filterYear").addEventListener("change", refresh);
-$("search").addEventListener("input", renderTable);
+$("search").addEventListener("input", () => { renderTable(); renderEvents(); });
 $("exportCsv").addEventListener("click", () => {
   if (!allRecords.length) {
     $("formMessage").textContent = "目前沒有可匯出的價格紀錄。";

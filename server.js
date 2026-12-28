@@ -51,6 +51,21 @@ db.serialize(() => {
     specification TEXT DEFAULT ''
   )`);
 
+  db.run(`CREATE TABLE IF NOT EXISTS price_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_date TEXT NOT NULL,
+    product TEXT NOT NULL,
+    event_type TEXT NOT NULL DEFAULT '調漲',
+    amount REAL,
+    amount_label TEXT DEFAULT '',
+    detail TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    verification_status TEXT NOT NULL DEFAULT '公告已確認',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(event_date, product, source_url, detail)
+  )`);
+
   // 相容已經建立的舊資料庫：補上商品規格欄位，不刪除既有紀錄。
   addColumnIfMissing("products", "specification", "TEXT DEFAULT ''");
 
@@ -64,6 +79,22 @@ db.serialize(() => {
   );
   products.forEach(item => productStmt.run(item));
   productStmt.finalize();
+
+  // 可追溯的歷史調價事件。這些是「事件資料」，不是完整售價序列。
+  const events = [
+    ["2021-11-24", "小杯玉米湯", "調漲", 7, "+7 元", "小杯玉米湯單點價格調升 7 元。", "台灣麥當勞官方公告（2021/11/18）", "https://www.mcdonalds.com/tw/zh-tw/newsroom/2021/20211118.html", "官方公告已確認"],
+    ["2022-12-21", "大薯", "調漲", 7, "+7 元", "大薯單點價格調升 7 元。", "台灣麥當勞官方公告（2022/12/15）", "https://www.mcdonalds.com/tw/zh-tw/newsroom/2022/20221215.html", "官方公告已確認"],
+    ["2022-12-21", "超值全餐（固定組合待指定）", "調漲", 10, "+10 元", "超值全餐等套餐價格調升 10 元；不同主餐組合仍須分開核對。", "台灣麥當勞官方公告（2022/12/15）", "https://www.mcdonalds.com/tw/zh-tw/newsroom/2022/20221215.html", "官方公告已確認；套餐組合待固定"],
+    ["2023-12-20", "大薯", "調漲", null, "個別幅度待核對", "2023/12/20 部分點心調漲 1–6 元；此事件先標記為待核對個別商品價差，不納入精確金額統計。", "台灣連鎖暨加盟協會整理（2023/12/14）", "https://www.tcfa.org.tw/announce_detail.asp?id=9207050", "部分品項調幅已報導；大薯個別金額待核對"],
+    ["2024-11-20", "小杯玉米湯", "調漲", 2, "+2 元", "玉米湯（小）調漲 2 元。", "中央社（2024/11/18）", "https://www.cna.com.tw/news/ahel/202411180200.aspx", "報導已確認"],
+    ["2026-05-27", "小杯玉米湯", "調漲", 3, "+3 元", "玉米湯（小／大）調漲 3 元。", "中央社（2026/05/19）", "https://www.cna.com.tw/news/ahel/202605190177.aspx", "報導已確認"],
+    ["2026-05-27", "超值全餐（固定組合待指定）", "調漲", 5, "+5 元", "部分超值全餐套餐調漲 5 元；不是所有套餐組合都適用。", "中央社（2026/05/19）", "https://www.cna.com.tw/news/ahel/202605190177.aspx", "報導已確認；僅部分套餐"]
+  ];
+  const eventStmt = db.prepare(`INSERT OR IGNORE INTO price_events
+    (event_date, product, event_type, amount, amount_label, detail, source_name, source_url, verification_status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  events.forEach(event => eventStmt.run(event));
+  eventStmt.finalize();
 
   // 舊資料庫中已存在的商品，補上預設分類與規格說明。
   db.run(`UPDATE products SET category='點心', specification='薯條大份；以官方公告品項名稱為準' WHERE name='大薯' AND (specification IS NULL OR specification='')`);
@@ -87,6 +118,19 @@ db.serialize(() => {
 
 app.get("/api/products", (req, res) => {
   db.all("SELECT * FROM products ORDER BY id", [], (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(rows);
+  });
+});
+
+app.get("/api/events", (req, res) => {
+  const { product, year } = req.query;
+  const conditions = [];
+  const params = [];
+  if (product) { conditions.push("product = ?"); params.push(product); }
+  if (year) { conditions.push("substr(event_date, 1, 4) = ?"); params.push(String(year)); }
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  db.all(`SELECT * FROM price_events ${where} ORDER BY event_date DESC, id DESC`, params, (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json(rows);
   });

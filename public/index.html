@@ -15,6 +15,7 @@
     <div class="nav-label">工作區</div>
     <a class="nav active" href="#overview"><span>▦</span> 總覽儀表板</a>
     <a class="nav" href="#history"><span>◷</span> 歷史價格紀錄</a>
+    <a class="nav" href="#events"><span>↗</span> 歷史調價事件</a>
     <a class="nav" href="#manage"><span>＋</span> 新增價格資料</a>
     <div class="sidebar-note"><b>研究範圍</b><p>台灣麥當勞<br>2021 — 2026</p><span class="status-dot"></span> 本機資料庫已啟用</div>
     <div class="sidebar-footer">WEB PROGRAMMING PROJECT<br>2026 · 麥勾漲啦</div>
@@ -56,6 +57,21 @@
       </div>
       <div class="table-scroll"><table><thead><tr><th>商品／規格</th><th>調價日期</th><th>調價前</th><th>調價後</th><th>變動</th><th>漲跌幅</th><th>狀態</th><th>資料來源</th><th>操作</th></tr></thead><tbody id="recordsBody"></tbody></table></div>
       <div class="table-empty" id="emptyState" hidden>目前沒有符合條件的紀錄。</div>
+    </section>
+
+
+    <section class="panel events-panel" id="events">
+      <div class="panel-heading">
+        <div><h2>歷史調價事件</h2><p>整理官方公告與新聞報導；事件調幅不等於完整售價紀錄。</p></div>
+        <span class="tag">SOURCE-BASED EVENTS</span>
+      </div>
+      <div class="event-summary" id="eventSummary"></div>
+      <div class="table-scroll">
+        <table><thead><tr><th>生效日期</th><th>商品</th><th>事件調幅</th><th>公告／報導摘要</th><th>查證狀態</th><th>資料來源</th></tr></thead>
+          <tbody id="eventsBody"></tbody>
+        </table>
+      </div>
+      <div class="event-note">注意：若公告只提到「部分品項」或調幅範圍，系統會標示待核對，不會將其當成精確售價或納入精確金額加總。</div>
     </section>
 
     <section class="panel summary-panel" id="productSummary">
